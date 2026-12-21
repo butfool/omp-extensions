@@ -1,0 +1,32 @@
+{
+	"$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+	"name": "butfool-omp-extensions",
+	"owner": {
+		"name": "butfool",
+		"email": "but.cool@foxmail.com"
+	},
+	"metadata": {
+		"description": "butfool's omp plugins",
+		"version": "0.2.0"
+	},
+	"plugins": [
+		{
+			"name": "omp-ipc-consent",
+			"description": "Ask the operator for consent on behalf of a script running inside the current omp session, over the same socket pi-ipc-consent uses",
+			"source": "./omp-ipc-consent",
+			"category": "security",
+			"license": "MIT",
+			"repository": "https://github.com/butfool/omp-extensions",
+			"keywords": ["omp", "consent", "approval", "ipc"]
+		},
+		{
+			"name": "omp-mermaid-image",
+			"description": "Draw mermaid fences in omp replies as images rendered by the local mermaid-cli (mmdc)",
+			"source": "./omp-mermaid-image",
+			"category": "appearance",
+			"license": "MIT",
+			"repository": "https://github.com/butfool/omp-extensions",
+			"keywords": ["omp", "mermaid", "diagram"]
+		}
+	]
+}

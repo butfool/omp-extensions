@@ -1,0 +1,41 @@
+{
+	"name": "@butcool/omp-mermaid-image",
+	"version": "0.2.0",
+	"description": "Draw mermaid fences in omp replies as images rendered by the local mermaid-cli (mmdc) instead of ASCII art",
+	"type": "module",
+	"license": "MIT",
+	"author": "butfool",
+	"keywords": [
+		"omp",
+		"omp-extension",
+		"pi-package",
+		"pi-extension",
+		"mermaid",
+		"diagram"
+	],
+	"files": [
+		"src",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	],
+	"omp": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"peerDependencies": {
+		"@oh-my-pi/pi-coding-agent": ">=19.6.0"
+	},
+	"devDependencies": {
+		"@oh-my-pi/pi-coding-agent": "19.6.1",
+		"@types/node": "22.20.8",
+		"typescript": "5.9.3"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}
