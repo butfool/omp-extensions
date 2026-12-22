@@ -1,0 +1,42 @@
+{
+	"name": "@butcool/omp-copy-resume",
+	"version": "0.1.0",
+	"description": "Copy the `omp --resume <id>` resume command to the clipboard when omp exits",
+	"type": "module",
+	"license": "MIT",
+	"author": "butfool",
+	"keywords": [
+		"omp",
+		"omp-extension",
+		"pi-package",
+		"pi-extension",
+		"clipboard",
+		"resume",
+		"session"
+	],
+	"files": [
+		"src",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	],
+	"omp": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"peerDependencies": {
+		"@oh-my-pi/pi-coding-agent": ">=19.6.0"
+	},
+	"devDependencies": {
+		"@oh-my-pi/pi-coding-agent": "19.6.1",
+		"@types/node": "22.20.8",
+		"typescript": "5.9.3"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

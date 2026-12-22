@@ -7,7 +7,7 @@
 	},
 	"metadata": {
 		"description": "butfool's omp plugins",
-		"version": "0.2.0"
+		"version": "0.3.0"
 	},
 	"plugins": [
 		{
@@ -27,6 +27,15 @@
 			"license": "MIT",
 			"repository": "https://github.com/butfool/omp-extensions",
 			"keywords": ["omp", "mermaid", "diagram"]
+		},
+		{
+			"name": "omp-copy-resume",
+			"description": "Copy the omp --resume <id> resume command to the clipboard when omp exits",
+			"source": "./omp-copy-resume",
+			"category": "productivity",
+			"license": "MIT",
+			"repository": "https://github.com/butfool/omp-extensions",
+			"keywords": ["omp", "clipboard", "resume", "session"]
 		}
 	]
 }
