@@ -1,6 +1,6 @@
 # omp-mermaid-image
 
-Draws ```` ```mermaid ```` fences in omp assistant replies as PNG images rendered by the local [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) instead of the built-in ASCII diagrams. The change is display only: the session, `/export` and the model context keep the mermaid source.
+Draws ```` ```mermaid ```` fences in omp assistant replies as SVG images rendered by the local [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) instead of the built-in ASCII diagrams. The change is display only: the session, `/export` and the model context keep the mermaid source.
 
 ## Requirements
 
@@ -37,11 +37,11 @@ omp --extension ./omp-mermaid-image
 
 ## How it works
 
-- An assistant text renderer replaces each closed ```` ```mermaid ```` / `~~~mermaid` fence with `<img src="…" alt="mermaid diagram">` once its PNG exists in the cache; omp draws the embed inline.
-- The renderer is synchronous and runs on every streaming update, so a block still streaming is left as written. When the reply settles, `mmdc` runs in the background (`-i -` on stdin, `-b white -s 2`); once the PNG is cached, `ctx.ui.rerenderMessage` redraws that reply and the fence turns into the image. Until then the fence draws as the built-in ASCII diagram (or as source when `tui.renderMermaid` is off).
-- PNGs are cached by the SHA-256 of the mermaid source in `$XDG_CACHE_HOME/omp-mermaid-image` (default `~/.cache/omp-mermaid-image`). Delete that directory to force a re-render.
+- An assistant text renderer replaces each closed ```` ```mermaid ```` / `~~~mermaid` fence with `<img src="…" alt="mermaid diagram">` once its SVG exists in the cache; omp draws the embed inline (vector on native hosts, rasterized by its built-in resvg on terminals).
+- The renderer is synchronous and runs on every streaming update, so a block still streaming is left as written. When the reply settles, `mmdc` runs in the background (`-i -` on stdin, `-b white --no-font-embed -q`, plus a config with `htmlLabels: false` so labels stay `<text>` elements rather than `<foreignObject>`, which resvg cannot draw); once the SVG is cached, `ctx.ui.rerenderMessage` redraws that reply and the fence turns into the image. Until then the fence draws as the built-in ASCII diagram (or as source when `tui.renderMermaid` is off).
+- SVGs are cached by the SHA-256 of the mermaid source in `$XDG_CACHE_HOME/omp-mermaid-image` (default `~/.cache/omp-mermaid-image`). Delete that directory to force a re-render.
 - At most two `mmdc` processes run at once. A conversion that fails or takes over 60 seconds leaves that diagram as written, shows a warning once, and is not retried for the rest of the session.
-- Under each image an `[Open in image viewer]` link opens the cached PNG with the platform's default application (`open` on macOS, `xdg-open` on Linux), so the diagram can be zoomed outside the terminal. The link uses the extension's own `mermaid-image:open/<hash>` scheme: the URL is validated strictly against the cache key, and a missing file reports a warning instead of opening anything.
+- Under each image an `[Open in image viewer]` link opens the cached SVG with the platform's default application (`open` on macOS, `xdg-open` on Linux), so the diagram can be zoomed outside the terminal. The link uses the extension's own `mermaid-image:open/<hash>` scheme: the URL is validated strictly against the cache key, and a missing file reports a warning instead of opening anything.
 
 ## Limits
 

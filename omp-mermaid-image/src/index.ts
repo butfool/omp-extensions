@@ -3,9 +3,9 @@
 //
 // The assistant text renderer is synchronous and runs on every streaming
 // update, so a final block is left as written while mmdc runs in the
-// background; once the PNG is in the cache, `ctx.ui.rerenderMessage` redraws
+// background; once the SVG is in the cache, `ctx.ui.rerenderMessage` redraws
 // the reply and the fence is replaced with an `<img>` embed plus a link that
-// opens the cached PNG in the system image viewer. The session, exports and
+// opens the cached SVG in the system image viewer. The session, exports and
 // model context keep the mermaid source.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";

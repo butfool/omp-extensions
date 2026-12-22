@@ -1,6 +1,6 @@
 {
 	"name": "@butcool/omp-mermaid-image",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Draw mermaid fences in omp replies as images rendered by the local mermaid-cli (mmdc) instead of ASCII art",
 	"type": "module",
 	"license": "MIT",

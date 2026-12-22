@@ -7,7 +7,7 @@ A collection of [omp](https://omp.sh) plugins by butfool, published as an omp ma
 | Plugin | Description |
 | --- | --- |
 | `omp-ipc-consent` | Ask the operator for consent on behalf of a script running inside the current omp session, over the same socket `pi-ipc-consent` uses. |
-| `omp-mermaid-image` | Draw ```` ```mermaid ```` fences in omp replies as images rendered by the local [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`), with a link to open the PNG in the system image viewer. |
+| `omp-mermaid-image` | Draw ```` ```mermaid ```` fences in omp replies as SVG images rendered by the local [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`), with a link to open the SVG in the system image viewer. |
 
 Each plugin's README lists its requirements and settings.
 
