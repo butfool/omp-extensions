@@ -1,6 +1,6 @@
 {
 	"name": "@butcool/omp-ipc-consent",
-	"version": "0.5.0",
+	"version": "0.7.0",
 	"description": "Ask the operator for consent on behalf of a script running inside the current omp session, over the same socket pi-ipc-consent uses",
 	"type": "module",
 	"license": "MIT",

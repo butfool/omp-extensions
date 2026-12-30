@@ -10,7 +10,8 @@
 
 - 每个会话一个 socket，路径由 `ctx.sessionManager.getSessionId()` 派生，落在 `~/.cache/pi-ipc-consent/`，和 pi-ipc-consent 用同一个路径。脚本侧使用 omp 注入的 `PI_SESSION_ID`，两边必须是同一个值。
 - 请求和回执各一行 JSON，字段和 pi-ipc-consent 一致。脚本发完请求后保持连接，读到回执再关。不要半关闭写端：macOS 的 unix socket 上，`shutdown(SHUT_WR)` 会让本端的读也变成 EOF。
-- 标题、正文、选项由调用方传入。回执的 `option` 是选中的标签；Esc、超时、非 TUI 模式、请求不合法，都是 `null`。不合法的请求也要把调用方带来的 `requestId` 原样回去。
+- 标题、正文、选项由调用方传入；`app` 必填，是调用方应用自己的名称（非空、至多 60 字符）。面板和判决记录都显示 `app`，让操作者看清请求发自谁；扩展不核验这个名称。回执的 `option` 是选中的标签；Esc、超时、非 TUI 模式、请求不合法，都是 `null`。不合法的请求也要把调用方带来的 `requestId` 原样回去。
+- `timeoutSeconds` 可选：省略为 120 秒，正整数为限时秒数，`-1` 表示不限时（面板不启动倒计时，显示「不限时」）。其他值为不合法请求。
 - `payloadHash` 只原样回传，扩展不解释、不校验它对应的内容。
 - 监听放在 `session_start` 和 `session_switch`，在 `session_shutdown` 关闭并删除 socket 文件。不要在扩展工厂里启动资源。
 - 不要注册工具，不要经 `pi.events` 接收可编程的答案。选项只能来自面板上的按键。

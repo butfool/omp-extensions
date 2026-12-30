@@ -6,7 +6,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const CONSENT_TIMEOUT_MS = 120_000;
+export const DEFAULT_TIMEOUT_SECONDS = 120;
 const MAX_REQUEST_BYTES = 64 * 1024;
 
 export function socketPath(sessionId: string): string {
@@ -21,10 +21,14 @@ export interface ConsentOption {
 export interface ConsentRequest {
 	requestId: string;
 	sessionId: string;
+	/** The calling application's name, shown to the operator; the caller's own claim, not verified. */
+	app: string;
 	title: string;
 	message: string;
 	options: ConsentOption[];
 	payloadHash: string;
+	/** Seconds until the panel times out; omit for the default, `-1` for no limit. */
+	timeoutSeconds?: number;
 }
 
 export interface ConsentReply {
@@ -47,13 +51,24 @@ function isOption(value: unknown): value is ConsentOption {
 function isRequest(value: unknown): value is ConsentRequest {
 	const record = value as Partial<ConsentRequest> | null;
 	if (typeof record?.requestId !== "string" || typeof record.sessionId !== "string") return false;
+	if (typeof record.app !== "string" || record.app.trim() === "" || record.app.length > 60) return false;
 	if (typeof record.title !== "string" || record.title.trim() === "" || record.title.length > 200) return false;
 	if (typeof record.message !== "string" || record.message.length > 8000) return false;
 	if (typeof record.payloadHash !== "string") return false;
+	const timeout = record.timeoutSeconds;
+	if (timeout !== undefined && (typeof timeout !== "number" || !Number.isInteger(timeout) || (timeout !== -1 && timeout < 1))) {
+		return false;
+	}
 	if (!Array.isArray(record.options) || record.options.length < 2 || record.options.length > 8) return false;
 	if (!record.options.every(isOption)) return false;
 	const labels = record.options.map((option) => option.label);
 	return new Set(labels).size === labels.length;
+}
+
+/** The panel's timeout in milliseconds, or `null` when the caller asked for no limit. */
+export function consentTimeoutMs(timeoutSeconds: number | undefined): number | null {
+	const seconds = timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
+	return seconds === -1 ? null : seconds * 1000;
 }
 
 /** The request id a caller put on a line, even when the rest of the line is unusable. */

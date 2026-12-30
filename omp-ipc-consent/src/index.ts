@@ -14,21 +14,29 @@ import type { BlockedStatus } from "@oh-my-pi/pi-coding-agent/utils/run-status";
 import type { Server } from "node:net";
 import { createConsentDialog } from "./dialog.ts";
 import { CONSENT_MESSAGE_TYPE, consentSummary, createConsentMessageView, type ConsentRecord } from "./message.ts";
-import { closeConsentServer, CONSENT_TIMEOUT_MS, openConsentServer, type ConsentRequest } from "./socket.ts";
+import { closeConsentServer, consentTimeoutMs, openConsentServer, type ConsentRequest } from "./socket.ts";
 
 export default function ompIpcConsent(pi: ExtensionAPI): void {
-	pi.registerMessageRenderer<ConsentRecord>(CONSENT_MESSAGE_TYPE, (message, _options, theme) =>
+	pi.registerMessageRenderer<ConsentRecord>(CONSENT_MESSAGE_TYPE, (message, options, theme) =>
 		createConsentMessageView(
 			message.details,
 			typeof message.content === "string" ? message.content : "",
 			theme,
+			options.expanded,
 		),
 	);
 
 	let server: Server | undefined;
 	let sessionId: string | undefined;
+	// A session switch aborts the panel and every request queued behind it.
+	let sessionAbort = new AbortController();
+	// omp's ctx.ui.custom does not queue: a second view replaces the first. Ask one at a time so
+	// every promise still settles and the operator never loses a request to a replaced panel.
+	let queueTail: Promise<void> = Promise.resolve();
 
 	const stop = () => {
+		sessionAbort.abort();
+		sessionAbort = new AbortController();
 		if (sessionId) closeConsentServer(server, sessionId);
 		server = undefined;
 		sessionId = undefined;
@@ -37,7 +45,26 @@ export default function ompIpcConsent(pi: ExtensionAPI): void {
 	const listen = (_event: unknown, ctx: ExtensionContext) => {
 		stop();
 		sessionId = ctx.sessionManager.getSessionId();
-		server = openConsentServer(sessionId, (request) => decide(pi, ctx, request));
+		const signal = sessionAbort.signal;
+		server = openConsentServer(sessionId, (request) => decide(pi, ctx, request, signal, enqueue));
+	};
+
+	/**
+	 * Take the next FIFO place: `ready` resolves when the previous request has finished its panel.
+	 * The caller holds the place until its own panel settles, then calls `release`. If the session
+	 * goes away first, the abort opens the place so the caller can drop the request.
+	 */
+	const enqueue = (signal: AbortSignal): { ready: Promise<void>; release: () => void } => {
+		const previous = queueTail;
+		const { promise: turn, resolve: openTurn } = Promise.withResolvers<void>();
+		queueTail = previous.then(() => turn);
+		const onAbort = () => openTurn();
+		signal.addEventListener("abort", onAbort, { once: true });
+		const release = () => {
+			signal.removeEventListener("abort", onAbort);
+			openTurn();
+		};
+		return { ready: Promise.race([previous, turn]), release };
 	};
 
 	// /new, /resume and a session switch drop the session this socket belongs to.
@@ -46,31 +73,49 @@ export default function ompIpcConsent(pi: ExtensionAPI): void {
 	pi.on("session_shutdown", stop);
 }
 
-async function decide(pi: ExtensionAPI, ctx: ExtensionContext, request: ConsentRequest): Promise<string | null> {
-	if (ctx.mode !== "tui") return null;
-
-	const release = await holdBlocked(request.title);
-	let selected: string | undefined;
+async function decide(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	request: ConsentRequest,
+	signal: AbortSignal,
+	enqueue: (signal: AbortSignal) => { ready: Promise<void>; release: () => void },
+): Promise<string | null> {
+	if (ctx.mode !== "tui" || signal.aborted) return null;
+	const place = enqueue(signal);
 	try {
-		const where = basename(ctx.cwd) || ctx.cwd;
-		selected = await ctx.ui.custom<string | undefined>((ui, theme, keybindings, done) =>
-			createConsentDialog({
-				ui,
-				theme,
-				keybindings,
-				done,
-				context: `${where} \u00b7 ${request.sessionId.slice(0, 8)}`,
-				title: request.title,
-				message: request.message,
-				options: request.options,
-				timeoutMs: CONSENT_TIMEOUT_MS,
-			}),
-		);
+		await place.ready;
+		if (signal.aborted) return null;
+
+		const releaseHold = await holdBlocked(request.title);
+		let selected: string | undefined;
+		try {
+			const where = basename(ctx.cwd) || ctx.cwd;
+			selected = await ctx.ui.custom<string | undefined>(
+				(ui, theme, keybindings, done) =>
+					createConsentDialog({
+						ui,
+						theme,
+						keybindings,
+						done,
+						context: `请求来自 ${request.app.replace(/\s+/g, " ").trim()} \u00b7 ${where} \u00b7 ${request.sessionId.slice(0, 8)}`,
+						title: request.title,
+						message: request.message,
+						options: request.options,
+						timeoutMs: consentTimeoutMs(request.timeoutSeconds),
+					}),
+				{ signal },
+			);
+		} catch {
+			// The dialog aborted with the session; the caller gets no consent.
+			selected = undefined;
+		} finally {
+			releaseHold();
+		}
+		if (!signal.aborted) announce(pi, ctx, request, selected ?? null);
+		return selected ?? null;
 	} finally {
-		release();
+		place.release();
 	}
-	announce(pi, ctx, request, selected ?? null);
-	return selected ?? null;
 }
 
 /** Print the operator's answer as one transcript row; display only, never sent to the model. */
@@ -78,6 +123,7 @@ function announce(pi: ExtensionAPI, ctx: ExtensionContext, request: ConsentReque
 	const record: ConsentRecord = {
 		requestId: request.requestId,
 		sessionId: request.sessionId,
+		app: request.app,
 		cwd: ctx.cwd,
 		title: request.title,
 		message: request.message,

@@ -29,13 +29,14 @@ export interface ConsentDialogOptions {
 	title: string;
 	message: string;
 	options: readonly ConsentOption[];
-	timeoutMs: number;
+	/** Milliseconds until the panel gives up, or `null` to wait indefinitely. */
+	timeoutMs: number | null;
 }
 
 export function createConsentDialog(options: ConsentDialogOptions): ExtensionRows {
 	const { ui, theme, keybindings, done, context, title, message, options: choices, timeoutMs } = options;
 	let selected = 0;
-	let remaining = Math.ceil(timeoutMs / 1000);
+	let remaining: number | null = timeoutMs === null ? null : Math.ceil(timeoutMs / 1000);
 	let settled = false;
 	let scrollTop = 0;
 	let pageSize = MIN_MESSAGE_LINES;
@@ -53,19 +54,23 @@ export function createConsentDialog(options: ConsentDialogOptions): ExtensionRow
 	const finish = (option: string | undefined) => {
 		if (settled) return;
 		settled = true;
-		clearInterval(timer);
+		if (timer !== undefined) clearInterval(timer);
 		done(option);
 	};
 
-	const timer = setInterval(() => {
-		remaining -= 1;
-		if (remaining <= 0) {
-			finish(undefined);
-			return;
-		}
-		invalidate();
-		ui.requestRender();
-	}, 1000);
+	const timer =
+		remaining === null
+			? undefined
+			: setInterval(() => {
+					if (remaining === null) return;
+					remaining -= 1;
+					if (remaining <= 0) {
+						finish(undefined);
+						return;
+					}
+					invalidate();
+					ui.requestRender();
+				}, 1000);
 
 	const move = (delta: number) => {
 		selected = (selected + delta + choices.length) % choices.length;
@@ -147,7 +152,9 @@ export function createConsentDialog(options: ConsentDialogOptions): ExtensionRow
 			}
 		},
 		dispose(): void {
-			clearInterval(timer);
+			// The host dropped the view (session switch, replaced panel): settle with no answer so
+			// the request that opened it releases its blocked hold and the script gets a reply.
+			finish(undefined);
 		},
 	};
 }
@@ -161,7 +168,7 @@ function renderPanel(input: {
 	body: MessageWindow;
 	optionRows: readonly string[];
 	choiceCount: number;
-	remaining: number;
+	remaining: number | null;
 	compact: boolean;
 }): string[] {
 	const { theme, width } = input;
@@ -182,11 +189,14 @@ function renderPanel(input: {
 	return rows;
 }
 
-function headline(theme: ExtensionTheme, width: number, remaining: number): string {
+function headline(theme: ExtensionTheme, width: number, remaining: number | null): string {
 	const mark = theme.symbols.symbol("status.warning") || "!";
 	const waiting = "\u5916\u90e8\u811a\u672c\u6b63\u5728\u7b49\u5f85\u4f60\u7684\u51b3\u5b9a";
 	const left = theme.bold(theme.fg("warning", `${mark} ${waiting}`));
-	const right = theme.bold(theme.fg(remaining <= 15 ? "error" : "warning", `${remaining}s`));
+	const right =
+		remaining === null
+			? theme.bold(theme.fg("muted", "\u4e0d\u9650\u65f6"))
+			: theme.bold(theme.fg(remaining <= 15 ? "error" : "warning", `${remaining}s`));
 	const gap = width - visibleWidth(left) - visibleWidth(right);
 	return gap > 1 ? left + " ".repeat(gap) + right : left;
 }

@@ -1,6 +1,7 @@
-// The transcript row for one consent decision, laid out like the panel: the title and answer,
-// the project and session, the caller's message rendered as markdown, and every option with the
-// chosen one marked. Always shown in full; there is no fold.
+// The transcript row for one consent decision. Collapsed it is one summary line; with the
+// transcript expanded (ctrl+o) it opens into the panel's layout: the title and answer, the
+// project and session, the caller's message rendered as markdown, and every option with the
+// chosen one marked.
 import { basename } from "node:path";
 
 import type { ExtensionRows, ExtensionTheme } from "@oh-my-pi/pi-coding-agent";
@@ -15,6 +16,7 @@ export const CONSENT_MESSAGE_TYPE = "ipc-consent";
 export interface ConsentRecord {
 	requestId: string;
 	sessionId: string;
+	app: string;
 	cwd: string;
 	title: string;
 	message: string;
@@ -26,13 +28,20 @@ export interface ConsentRecord {
 export function consentSummary(record: ConsentRecord): string {
 	const title = record.title.replace(/\s+/g, " ").trim();
 	const outcome = record.selected === null ? "未授权" : record.selected.replace(/\s+/g, " ").trim();
-	return `外部脚本确认 · ${title} → ${outcome}`;
+	const app = appLabel(record);
+	return app ? `外部脚本确认 · ${app} · ${title} → ${outcome}` : `外部脚本确认 · ${title} → ${outcome}`;
+}
+
+/** The name the caller reported, whitespace collapsed; records written before the field carry none. */
+function appLabel(record: ConsentRecord): string {
+	return (record.app ?? "").replace(/\s+/g, " ").trim();
 }
 
 export function createConsentMessageView(
 	record: ConsentRecord | undefined,
 	fallback: string,
 	theme: ExtensionTheme,
+	expanded: boolean,
 ): ExtensionRows {
 	let cachedWidth: number | undefined;
 	let cachedRows: string[] | undefined;
@@ -40,6 +49,10 @@ export function createConsentMessageView(
 		render(width: number): readonly string[] {
 			if (cachedRows && cachedWidth === width) return cachedRows;
 			cachedWidth = width;
+			if (!expanded) {
+				cachedRows = [record ? briefRow(record, width, theme) : briefFallbackRow(fallback, width, theme)];
+				return cachedRows;
+			}
 			const contentWidth = Math.max(1, width - 4);
 			const content = record ? recordRows(record, theme, contentWidth) : fallbackRows(fallback, theme, contentWidth);
 			cachedRows = framedRows(theme, content, width);
@@ -48,12 +61,34 @@ export function createConsentMessageView(
 	};
 }
 
+/** One-line summary shown while the transcript is collapsed. */
+function briefRow(record: ConsentRecord, width: number, theme: ExtensionTheme): string {
+	const title = record.title.replace(/\s+/g, " ").trim();
+	const outcome = record.selected === null ? "未授权" : record.selected.replace(/\s+/g, " ").trim();
+	const styledOutcome =
+		record.selected === null
+			? theme.fg("warning", outcome)
+			: theme.bold(theme.fg("success", outcome));
+	const app = appLabel(record);
+	const source = app ? `${app} · ` : "";
+	return truncate(
+		`${theme.fg("muted", "外部脚本确认 · ")}${theme.fg("muted", source)}${theme.bold(theme.fg("accent", title))}${theme.fg("muted", " → ")}${styledOutcome}`,
+		width,
+	);
+}
+
+function briefFallbackRow(text: string, width: number, theme: ExtensionTheme): string {
+	return truncate(theme.fg("text", text.replace(/\s+/g, " ").trim()), width);
+}
+
 function recordRows(record: ConsentRecord, theme: ExtensionTheme, width: number): string[] {
 	const title = record.title.replace(/\s+/g, " ").trim();
 	const outcome = record.selected === null ? "未授权" : record.selected.replace(/\s+/g, " ").trim();
+	const app = appLabel(record);
+	const heading = app ? `外部脚本确认 · ${app} · ${title} → ${outcome}` : `外部脚本确认 · ${title} → ${outcome}`;
 	const rows: string[] = [];
 
-	for (const line of wrap(`外部脚本确认 · ${title} → ${outcome}`, width)) {
+	for (const line of wrap(heading, width)) {
 		rows.push(theme.bold(theme.fg("accent", line)));
 	}
 	const where = basename(record.cwd) || record.cwd;
